@@ -1,0 +1,1059 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Kiki the Courier — Meshy Z-Axis Awards (Gaming)</title>
+<style>
+  :root { --ink:#10233f; --accent:#ffb703; --accent2:#2ec4b6; --danger:#ef476f; }
+  * { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
+  html, body { width:100%; height:100%; overflow:hidden; background:#79aee0; font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif; color:var(--ink); }
+  #app { position:fixed; inset:0; }
+  canvas { display:block; width:100%; height:100%; touch-action:none; }
+
+  /* ---------- HUD ---------- */
+  #hud { position:absolute; inset:0; pointer-events:none; z-index:5; display:none; }
+  #hud.on { display:block; }
+  .hud-box { position:absolute; background:rgba(10,30,60,.55); color:#fff; border-radius:14px;
+    padding:8px 14px; backdrop-filter:blur(4px); border:1px solid rgba(255,255,255,.25);
+    font-weight:700; text-shadow:0 1px 2px rgba(0,0,0,.4); }
+  #hud-score { top:12px; left:12px; font-size:20px; }
+  #hud-score small { display:block; font-size:12px; opacity:.85; font-weight:600; }
+  #hud-timer { top:12px; left:50%; transform:translateX(-50%); font-size:28px; padding:6px 20px; }
+  #hud-timer.low { background:rgba(180,20,50,.75); animation:pulse .5s infinite alternate; }
+  @keyframes pulse { from { transform:translateX(-50%) scale(1);} to { transform:translateX(-50%) scale(1.08);} }
+  #hud-hull { top:12px; right:12px; font-size:22px; letter-spacing:2px; }
+  #hud-objective { bottom:14px; left:50%; transform:translateX(-50%); font-size:15px; white-space:nowrap; }
+  #hud-boost { bottom:14px; right:12px; font-size:13px; opacity:.9; }
+  @media (max-width: 600px) {
+    /* narrow screens: the round touch BOOST button replaces the desktop hint */
+    #hud-boost { display:none; }
+    #hud-timer { font-size:22px; }
+    #hud-score { font-size:16px; }
+  }
+  #hud-boost .bar { display:block; width:110px; height:8px; background:rgba(255,255,255,.3); border-radius:4px; margin-top:4px; overflow:hidden; }
+  #hud-boost .fill { height:100%; width:100%; background:var(--accent); border-radius:4px; }
+  #obj-arrow { position:absolute; width:44px; height:44px; margin:-22px 0 0 -22px; display:none;
+    align-items:center; justify-content:center; font-size:30px; color:var(--accent);
+    text-shadow:0 0 8px rgba(255,183,3,.9), 0 2px 3px rgba(0,0,0,.5); }
+  #toast { position:absolute; top:76px; left:50%; transform:translateX(-50%); font-size:22px; font-weight:800;
+    color:#fff; text-shadow:0 2px 8px rgba(0,0,0,.6); opacity:0; transition:opacity .25s; white-space:nowrap; }
+  .pop { position:absolute; font-size:22px; font-weight:900; color:#ffe66d; pointer-events:none;
+    text-shadow:0 2px 4px rgba(0,0,0,.6); animation:rise 1s ease-out forwards; z-index:6; }
+  @keyframes rise { from { opacity:1; transform:translate(-50%,0) scale(1);} to { opacity:0; transform:translate(-50%,-60px) scale(1.25);} }
+  #vignette { position:absolute; inset:0; pointer-events:none; z-index:4; opacity:0;
+    background:radial-gradient(ellipse at center, transparent 55%, rgba(220,20,50,.55) 100%);
+    transition:opacity .15s; }
+  #vignette.on { opacity:1; }
+
+  /* ---------- Screens ---------- */
+  .screen { position:absolute; inset:0; z-index:10; display:flex; flex-direction:column; align-items:center;
+    justify-content:center; text-align:center; padding:20px; background:linear-gradient(180deg, rgba(20,50,100,.55), rgba(10,25,55,.78));
+    color:#fff; }
+  .screen.hidden { display:none; }
+  .screen h1 { font-size:clamp(34px,7vw,64px); letter-spacing:1px; text-shadow:0 4px 0 rgba(0,0,0,.25); }
+  .screen h1 .kiki { color:var(--accent); }
+  .screen h2 { font-size:clamp(26px,5vw,44px); }
+  .screen p { max-width:560px; font-size:clamp(14px,2.4vw,18px); line-height:1.55; margin:12px 0; opacity:.95; }
+  .screen .keys { font-size:14px; background:rgba(255,255,255,.14); border:1px solid rgba(255,255,255,.3);
+    border-radius:12px; padding:10px 16px; margin:8px 0 4px; line-height:1.9; }
+  .screen .keys b { background:rgba(255,255,255,.25); border-radius:6px; padding:1px 8px; }
+  .btn { pointer-events:auto; cursor:pointer; border:none; border-radius:999px; padding:14px 38px;
+    font-size:20px; font-weight:800; font-family:inherit; color:#3a2400; background:var(--accent);
+    box-shadow:0 5px 0 #c78d00, 0 8px 18px rgba(0,0,0,.35); margin-top:18px; transition:transform .08s; }
+  .btn:hover { transform:translateY(-2px) scale(1.03); }
+  .btn:active { transform:translateY(3px); box-shadow:0 2px 0 #c78d00; }
+  .btn.secondary { background:#e8f1ff; color:var(--ink); box-shadow:0 5px 0 #9db6d6, 0 8px 18px rgba(0,0,0,.3); font-size:16px; padding:11px 28px; }
+  .best { margin-top:14px; font-size:15px; opacity:.9; }
+  .best b { color:var(--accent); }
+  .stat-row { display:flex; gap:26px; margin:10px 0 2px; flex-wrap:wrap; justify-content:center; }
+  .stat-row .stat { background:rgba(255,255,255,.14); border-radius:12px; padding:10px 18px; min-width:120px; }
+  .stat-row .stat small { display:block; font-size:12px; opacity:.8; letter-spacing:1px; }
+  .stat-row .stat b { font-size:26px; }
+  .credit { position:absolute; bottom:10px; font-size:12px; opacity:.65; }
+  #btn-pause, #btn-mute { position:absolute; top:64px; right:12px; z-index:7; pointer-events:auto; cursor:pointer;
+    width:42px; height:42px; border-radius:50%; border:1px solid rgba(255,255,255,.4);
+    background:rgba(10,30,60,.55); color:#fff; font-size:19px; display:none; align-items:center; justify-content:center; }
+  #btn-mute { top:114px; }
+  #btn-pause.on, #btn-mute.on { display:flex; }
+
+  /* ---------- Touch controls ---------- */
+  #touch { position:absolute; inset:0; z-index:6; display:none; pointer-events:none; }
+  #touch.on { display:block; }
+  #stick-zone { position:absolute; left:0; bottom:0; width:45%; height:55%; pointer-events:auto; }
+  #stick-base { position:absolute; width:110px; height:110px; border-radius:50%; border:2px solid rgba(255,255,255,.5);
+    background:rgba(255,255,255,.12); display:none; }
+  #stick-knob { position:absolute; width:52px; height:52px; border-radius:50%; background:rgba(255,255,255,.75); display:none; }
+  #btn-boost { position:absolute; right:22px; bottom:64px; width:84px; height:84px; border-radius:50%;
+    border:2px solid rgba(255,255,255,.6); background:rgba(255,183,3,.75); color:#3a2400; font-weight:900;
+    font-size:15px; pointer-events:auto; display:flex; align-items:center; justify-content:center; }
+  #btn-boost:active { background:var(--accent); }
+  #loading { position:absolute; inset:0; z-index:20; display:flex; align-items:center; justify-content:center;
+    background:#79aee0; color:#fff; font-size:18px; font-weight:700; flex-direction:column; gap:10px; }
+  #loading.hidden { display:none; }
+  .spin { width:38px; height:38px; border:4px solid rgba(255,255,255,.35); border-top-color:#fff; border-radius:50%; animation:sp 1s linear infinite; }
+  @keyframes sp { to { transform:rotate(360deg);} }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="loading"><div class="spin"></div><div>Loading sky…</div></div>
+
+  <div id="vignette"></div>
+
+  <!-- HUD -->
+  <div id="hud">
+    <div class="hud-box" id="hud-score">SCORE 0<small>📦 Parcels 0 / 8</small></div>
+    <div class="hud-box" id="hud-timer">1:30</div>
+    <div class="hud-box" id="hud-hull">❤❤❤</div>
+    <div class="hud-box" id="hud-objective">Collect the glowing parcels!</div>
+    <div class="hud-box" id="hud-boost">BOOST [Shift / Space]<span class="bar"><span class="fill" id="boost-fill"></span></span></div>
+    <div id="obj-arrow">➤</div>
+    <div id="toast"></div>
+  </div>
+  <button id="btn-pause" title="Pause (Esc)">⏸</button>
+  <button id="btn-mute" title="Mute (M)">🔊</button>
+
+  <!-- Touch controls -->
+  <div id="touch">
+    <div id="stick-zone"><div id="stick-base"></div><div id="stick-knob"></div></div>
+    <div id="btn-boost">BOOST</div>
+  </div>
+
+  <!-- Menu -->
+  <div class="screen" id="screen-menu">
+    <h1><span class="kiki">KIKI</span> THE COURIER</h1>
+    <p>Fly Kiki the little robot-bird across the floating islands! Grab all <b>8 glowing parcels</b>,
+       dodge the <b>storm clouds</b>, and deliver everything to the <b>lighthouse</b> before the 90-second timer runs out.</p>
+    <div class="keys">
+      <b>W A S D</b> / <b>← ↑ ↓ →</b> steer &nbsp;·&nbsp; <b>Shift</b> / <b>Space</b> boost<br>
+      <b>Esc</b> pause &nbsp;·&nbsp; <b>M</b> mute &nbsp;·&nbsp; 📱 touch: left stick to steer, BOOST button
+    </div>
+    <button class="btn" id="btn-start">▶ &nbsp;START DELIVERY</button>
+    <div class="best" id="menu-best"></div>
+    <div class="credit">An original game by Moonku AI · 3D assets: Meshy AI + procedural · Built with three.js</div>
+  </div>
+
+  <!-- Pause -->
+  <div class="screen hidden" id="screen-pause">
+    <h2>⏸ Paused</h2>
+    <p>Take a breath, courier. The parcels aren't going anywhere.</p>
+    <button class="btn" id="btn-resume">▶ &nbsp;RESUME</button>
+    <button class="btn secondary" id="btn-quit-pause">Quit to menu</button>
+  </div>
+
+  <!-- Win -->
+  <div class="screen hidden" id="screen-win">
+    <h2>🎉 DELIVERED!</h2>
+    <p>All parcels safe at the lighthouse. Kiki is the fastest courier in the sky!</p>
+    <div class="stat-row">
+      <div class="stat"><small>SCORE</small><b id="win-score">0</b></div>
+      <div class="stat"><small>TIME LEFT</small><b id="win-time">0s</b></div>
+      <div class="stat"><small>BEST</small><b id="win-best">0</b></div>
+    </div>
+    <button class="btn" id="btn-again-win">↻ &nbsp;FLY AGAIN</button>
+    <button class="btn secondary" id="btn-menu-win">Menu</button>
+  </div>
+
+  <!-- Lose -->
+  <div class="screen hidden" id="screen-lose">
+    <h2 id="lose-title">💥 OUT OF TIME</h2>
+    <p id="lose-text">The timer ran out before the delivery was done.</p>
+    <div class="stat-row">
+      <div class="stat"><small>SCORE</small><b id="lose-score">0</b></div>
+      <div class="stat"><small>PARCELS</small><b id="lose-parcels">0 / 8</b></div>
+      <div class="stat"><small>BEST</small><b id="lose-best">0</b></div>
+    </div>
+    <button class="btn" id="btn-again-lose">↻ &nbsp;TRY AGAIN</button>
+    <button class="btn secondary" id="btn-menu-lose">Menu</button>
+  </div>
+</div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+/* =====================================================================================
+   KIKI THE COURIER — a 3D flying delivery game
+   Track: Meshy Z-Axis Awards — Gaming. Original work, no third-party characters/brands.
+   three.js r187 via CDN import map. Single-file game (index.html).
+   ===================================================================================== */
+
+// ---------- Constants ----------
+const TIME_LIMIT = 90;          // seconds
+const PARCEL_TOTAL = 8;
+const MAX_HULL = 3;
+const BASE_SPEED = 14, BOOST_SPEED = 26;
+const TURN_RATE = 1.9, PITCH_RATE = 1.45;
+const ARENA_R = 72, Y_MIN = -6, Y_MAX = 42;
+const PARCEL_POINTS = 100, DELIVERY_POINTS = 500, TIME_BONUS_PER_SEC = 10;
+
+// ---------- State ----------
+const S = {
+  mode: 'menu',           // menu | playing | paused | won | lost
+  score: 0, parcels: 0, hull: MAX_HULL, timeLeft: TIME_LIMIT,
+  yaw: 0, pitch: 0, speed: BASE_SPEED, boost: 1.0, // boost meter 0..1
+  boosting: false, invulnUntil: 0, hitStopUntil: 0, trauma: 0,
+  best: +(localStorage.getItem('kikiCourierBest') || 0),
+  muted: localStorage.getItem('kikiCourierMuted') === '1',
+  elapsed: 0, delivered: false,
+};
+
+// ---------- Renderer / scene / camera ----------
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+document.getElementById('app').prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0x9fc3e8, 90, 230);
+const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 500);
+camera.position.set(0, 12, 72);
+
+// Sky dome (gradient shader)
+{
+  const skyGeo = new THREE.SphereGeometry(400, 24, 16);
+  const skyMat = new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, fog: false,
+    uniforms: { top: { value: new THREE.Color(0x2f6fd0) }, mid: { value: new THREE.Color(0x7fb4e8) }, bot: { value: new THREE.Color(0xd8ecff) } },
+    vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+    fragmentShader: `varying vec3 vP; uniform vec3 top, mid, bot;
+      void main(){ float h = normalize(vP).y; vec3 c = h > 0.12 ? mix(mid, top, smoothstep(0.12, 0.65, h)) : mix(bot, mid, smoothstep(-0.25, 0.12, h));
+      gl_FragColor = vec4(c, 1.0); }`,
+  });
+  scene.add(new THREE.Mesh(skyGeo, skyMat));
+}
+
+// Lights (materials-lighting skill: hemisphere fill + one shadowed directional key)
+scene.add(new THREE.HemisphereLight(0xbfd9ff, 0x4a3b2c, 1.0));
+const sun = new THREE.DirectionalLight(0xfff2d8, 2.6);
+sun.position.set(45, 70, 25);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { near: 5, far: 220, left: -85, right: 85, top: 85, bottom: -85 });
+sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02;
+scene.add(sun); scene.add(sun.target);
+
+// Cloud sea far below + drifting puff clouds
+{
+  const sea = new THREE.Mesh(new THREE.CircleGeometry(240, 48),
+    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 }));
+  sea.rotation.x = -Math.PI / 2; sea.position.y = -16; sea.receiveShadow = false;
+  scene.add(sea);
+}
+const puffMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, flatShading: true });
+const puffs = [];
+function makePuff(x, y, z, s, drift) {
+  const g = new THREE.Group();
+  const n = 3 + Math.floor(Math.random() * 3);
+  for (let i = 0; i < n; i++) {
+    const m = new THREE.Mesh(new THREE.SphereGeometry((0.7 + Math.random() * 0.7) * s, 10, 8), puffMat);
+    m.position.set((Math.random() - 0.5) * 3 * s, (Math.random() - 0.5) * 0.8 * s, (Math.random() - 0.5) * 2 * s);
+    m.scale.y = 0.6; g.add(m);
+  }
+  g.position.set(x, y, z); g.userData.drift = drift;
+  scene.add(g); puffs.push(g); return g;
+}
+for (let i = 0; i < 16; i++) {
+  const a = Math.random() * Math.PI * 2, r = 30 + Math.random() * 110;
+  makePuff(Math.cos(a) * r, -10 + Math.random() * 22, Math.sin(a) * r, 2 + Math.random() * 3, (Math.random() - 0.5) * 0.6);
+}
+
+// ---------- Floating islands ----------
+const grassMat = new THREE.MeshStandardMaterial({ color: 0x58b368, roughness: 0.9, flatShading: true });
+const rockMat = new THREE.MeshStandardMaterial({ color: 0x8a6b4f, roughness: 1, flatShading: true });
+const trunkMat = new THREE.MeshStandardMaterial({ color: 0x6b4a2b, roughness: 1, flatShading: true });
+const leafMat = new THREE.MeshStandardMaterial({ color: 0x2f9e44, roughness: 0.9, flatShading: true });
+const islands = [];
+function makeIsland(x, z, r, topY) {
+  const g = new THREE.Group();
+  const top = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 0.82, 2.6, 24), grassMat);
+  top.position.y = topY - 1.3; top.castShadow = true; top.receiveShadow = true; g.add(top);
+  const under = new THREE.Mesh(new THREE.ConeGeometry(r * 0.82, 6.5, 24), rockMat);
+  under.rotation.x = Math.PI; under.position.y = topY - 2.6 - 3.2; under.castShadow = true; g.add(under);
+  const trees = 1 + Math.floor(Math.random() * 2);
+  for (let i = 0; i < trees; i++) {
+    const tx = (Math.random() - 0.5) * (r - 2), tz = (Math.random() - 0.5) * (r - 2);
+    if (Math.hypot(tx, tz) > r - 1.5) continue;
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.38, 1.6, 8), trunkMat);
+    trunk.position.set(tx, topY + 0.8, tz); trunk.castShadow = true; g.add(trunk);
+    const leaf = new THREE.Mesh(new THREE.ConeGeometry(1.3, 2.6, 8), leafMat);
+    leaf.position.set(tx, topY + 2.6, tz); leaf.castShadow = true; g.add(leaf);
+  }
+  g.position.set(x, 0, z);
+  scene.add(g);
+  islands.push({ x, z, r, topY, group: g });
+  return g;
+}
+makeIsland(0, 0, 10, 2);
+makeIsland(-28, -18, 7, 6); makeIsland(26, -22, 7, 4); makeIsland(-20, 22, 6, 8);
+makeIsland(24, 24, 6, 5); makeIsland(-42, 8, 5, 10); makeIsland(42, 4, 5, 7);
+makeIsland(-8, -42, 6, 9); makeIsland(12, 42, 6, 3);
+// Lighthouse island (no trees — the tower stands here)
+makeIsland(0, -56, 9, 0);
+
+// ---------- Lighthouse (procedural; swapped for GLB when available) ----------
+const lighthouse = new THREE.Group();
+let lighthouseBeacon; // rotating beam mesh
+{
+  const towerMat = new THREE.MeshStandardMaterial({ color: 0xf8f4ec, roughness: 0.7 });
+  const bandMat = new THREE.MeshStandardMaterial({ color: 0xd94f3d, roughness: 0.7 });
+  const tower = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 2.6, 11, 20), towerMat);
+  tower.position.y = 5.5; tower.castShadow = true; tower.receiveShadow = true; lighthouse.add(tower);
+  for (const by of [3.2, 7.4]) {
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(2.14, 2.28, 1.7, 20), bandMat);
+    band.position.y = by; band.castShadow = true; lighthouse.add(band);
+  }
+  const room = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.7, 2.2, 16),
+    new THREE.MeshStandardMaterial({ color: 0x333a44, roughness: 0.4, metalness: 0.6 }));
+  room.position.y = 11.8; lighthouse.add(room);
+  const lamp = new THREE.Mesh(new THREE.SphereGeometry(1.0, 16, 12),
+    new THREE.MeshStandardMaterial({ color: 0xffe66d, emissive: 0xffc300, emissiveIntensity: 2.4 }));
+  lamp.position.y = 11.8; lighthouse.add(lamp);
+  lighthouse.userData.lamp = lamp;
+  const cap = new THREE.Mesh(new THREE.ConeGeometry(2.1, 1.6, 16), bandMat);
+  cap.position.y = 13.6; lighthouse.add(cap);
+  // rotating beacon beam (translucent cone)
+  const beamMat = new THREE.MeshBasicMaterial({ color: 0xffe66d, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false });
+  lighthouseBeacon = new THREE.Group();
+  const beam = new THREE.Mesh(new THREE.ConeGeometry(2.6, 16, 16, 1, true), beamMat);
+  beam.rotation.z = Math.PI / 2; beam.position.set(8, 0, 0); lighthouseBeacon.add(beam);
+  const beam2 = beam.clone(); beam2.rotation.z = -Math.PI / 2; beam2.position.set(-8, 0, 0); lighthouseBeacon.add(beam2);
+  lighthouseBeacon.position.y = 11.8; lighthouse.add(lighthouseBeacon);
+  lighthouse.position.set(0, 0, -56);
+  scene.add(lighthouse);
+}
+const LIGHTHOUSE_POS = new THREE.Vector3(0, 12, -56);
+const LIGHTHOUSE_R = 7;
+
+// ---------- Parcels (procedural glowing boxes; swapped for GLB when available) ----------
+// Soft radial glow texture: a plain SpriteMaterial renders as a hard square,
+// which reads as an artifact against the sky. A radial gradient makes it a halo.
+function makeGlowTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d');
+  const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  grad.addColorStop(0, 'rgba(255,255,255,1)');
+  grad.addColorStop(0.35, 'rgba(255,255,255,0.5)');
+  grad.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = grad; g.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(c);
+}
+const glowTex = makeGlowTexture();
+const parcels = [];
+const parcelProto = new THREE.Group();
+{
+  const box = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.1, 1.5),
+    new THREE.MeshStandardMaterial({ color: 0xffb703, emissive: 0xff9500, emissiveIntensity: 0.9, roughness: 0.4 }));
+  box.castShadow = true; parcelProto.add(box);
+  const ribbon = new THREE.Mesh(new THREE.BoxGeometry(1.56, 1.16, 0.4),
+    new THREE.MeshStandardMaterial({ color: 0xd94f3d, emissive: 0x881111, emissiveIntensity: 0.4, roughness: 0.5 }));
+  parcelProto.add(ribbon);
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffd166, transparent: true, opacity: 0.55, depthWrite: false }));
+  glow.scale.set(5, 5, 1); parcelProto.add(glow);
+}
+const PARCEL_SPOTS = [
+  { x: 0, z: 0, topY: 2 }, { x: -28, z: -18, topY: 6 }, { x: 26, z: -22, topY: 4 },
+  { x: -20, z: 22, topY: 8 }, { x: 24, z: 24, topY: 5 }, { x: -42, z: 8, topY: 10 },
+  { x: 42, z: 4, topY: 7 }, { x: 12, z: 42, topY: 3 },
+];
+for (const s of PARCEL_SPOTS) {
+  const g = parcelProto.clone();
+  g.position.set(s.x, s.topY + 4.5, s.z);
+  g.userData = { baseY: s.topY + 4.5, phase: Math.random() * Math.PI * 2, taken: false };
+  scene.add(g); parcels.push(g);
+}
+
+// ---------- Storm clouds (procedural; swapped for GLB when available) ----------
+const storms = [];
+const stormMat = new THREE.MeshStandardMaterial({ color: 0x4a4a6e, roughness: 1, flatShading: true });
+const stormCoreMat = new THREE.MeshStandardMaterial({ color: 0x2c2c4a, roughness: 1, flatShading: true, emissive: 0x1a1a33, emissiveIntensity: 0.6 });
+function makeStorm(x, y, z) {
+  const g = new THREE.Group();
+  for (let i = 0; i < 5; i++) {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(1.6 + Math.random() * 1.4, 10, 8), i === 0 ? stormCoreMat : stormMat);
+    m.position.set((Math.random() - 0.5) * 5, (Math.random() - 0.5) * 1.6, (Math.random() - 0.5) * 4);
+    m.scale.y = 0.65; g.add(m);
+  }
+  // lightning flicker core
+  const bolt = new THREE.Mesh(new THREE.SphereGeometry(0.7, 8, 8),
+    new THREE.MeshBasicMaterial({ color: 0xbfe3ff, transparent: true, opacity: 0 }));
+  bolt.position.y = -1.2; g.add(bolt); g.userData.bolt = bolt;
+  g.position.set(x, y, z);
+  g.userData.vx = (Math.random() - 0.5) * 2.2; g.userData.vz = (Math.random() - 0.5) * 2.2;
+  g.userData.flash = 0; g.userData.nextFlash = 2 + Math.random() * 4;
+  scene.add(g); storms.push(g); return g;
+}
+makeStorm(-15, 16, -30); makeStorm(20, 20, 5); makeStorm(-35, 14, 15);
+makeStorm(10, 24, -40); makeStorm(35, 12, 30);
+
+// ---------- Kiki — the robot-bird courier (procedural; swapped for GLB when available) ----------
+const kiki = new THREE.Group();
+let wingL, wingR, kikiBody;
+{
+  const teal = new THREE.MeshStandardMaterial({ color: 0x2ec4b6, roughness: 0.45, metalness: 0.15 });
+  const cream = new THREE.MeshStandardMaterial({ color: 0xfdf6e3, roughness: 0.6 });
+  const orange = new THREE.MeshStandardMaterial({ color: 0xff8c42, roughness: 0.5 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x222831, roughness: 0.4, metalness: 0.3 });
+  const red = new THREE.MeshStandardMaterial({ color: 0xd94f3d, roughness: 0.5 });
+
+  kikiBody = new THREE.Mesh(new THREE.SphereGeometry(0.85, 20, 16), teal);
+  kikiBody.scale.set(1, 0.9, 1.35); kikiBody.castShadow = true; kiki.add(kikiBody);
+  const belly = new THREE.Mesh(new THREE.SphereGeometry(0.6, 16, 12), cream);
+  belly.scale.set(0.85, 0.8, 1.1); belly.position.set(0, -0.22, 0.28); kiki.add(belly);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.55, 18, 14), teal);
+  head.position.set(0, 0.55, 0.55); head.castShadow = true; kiki.add(head);
+  const beak = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.6, 10), orange);
+  beak.rotation.x = Math.PI / 2; beak.position.set(0, 0.48, 1.25); kiki.add(beak);
+  for (const sx of [-1, 1]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 }));
+    eye.position.set(0.24 * sx, 0.72, 0.95); kiki.add(eye);
+    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 8), dark);
+    pupil.position.set(0.24 * sx, 0.72, 1.07); kiki.add(pupil);
+  }
+  // courier cap
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.5, 0.28, 14), red);
+  cap.position.set(0, 1.0, 0.55); kiki.add(cap);
+  const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.06, 14), red);
+  brim.position.set(0, 0.88, 0.72); kiki.add(brim);
+  // backpack parcel box
+  const pack = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.6, 0.35),
+    new THREE.MeshStandardMaterial({ color: 0x8a5a2b, roughness: 0.8 }));
+  pack.position.set(0, 0.15, -0.85); pack.castShadow = true; kiki.add(pack);
+  // wings (flap)
+  const wingMat = new THREE.MeshStandardMaterial({ color: 0x1fa89b, roughness: 0.5, side: THREE.DoubleSide });
+  wingL = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.08, 0.7), wingMat);
+  wingL.geometry.translate(-0.75, 0, 0); wingL.position.set(-0.6, 0.25, 0); wingL.castShadow = true; kiki.add(wingL);
+  wingR = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.08, 0.7), wingMat);
+  wingR.geometry.translate(0.75, 0, 0); wingR.position.set(0.6, 0.25, 0); wingR.castShadow = true; kiki.add(wingR);
+  // tail
+  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.35, 0.9, 8), orange);
+  tail.rotation.x = -Math.PI / 2 - 0.35; tail.position.set(0, 0.05, -1.15); kiki.add(tail);
+  // little thruster glow
+  const thr = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8),
+    new THREE.MeshBasicMaterial({ color: 0xffe66d }));
+  thr.position.set(0, -0.1, -1.2); kiki.add(thr);
+  kiki.userData.thruster = thr;
+
+  kiki.position.set(0, 8, 55);
+  scene.add(kiki);
+}
+
+/* =====================================================================================
+   ASSETS — Meshy GLB loading (with procedural fallback)
+   -------------------------------------------------------------------------------------
+   Put Meshy-generated GLB files here (exported from meshy.ai as .glb):
+     ./assets/hero.glb        — Kiki, the robot-bird courier (replaces procedural Kiki)
+     ./assets/parcel.glb      — glowing parcel (replaces procedural parcel boxes)
+     ./assets/lighthouse.glb  — lighthouse tower (replaces procedural tower)
+     ./assets/storm.glb       — storm cloud (replaces procedural storm clusters)
+   If a file is missing or fails to load, the procedural model stays — the game never
+   breaks. Each GLB is auto-scaled to the same footprint as its procedural stand-in.
+   ===================================================================================== */
+const gltfLoader = new GLTFLoader();
+async function glbExists(url) {
+  try { const r = await fetch(url, { method: 'HEAD' }); return r.ok; } catch { return false; }
+}
+function fitToSize(obj, targetSize) {
+  // Returns a wrapper Group whose origin is the model's bbox centre, scaled so its
+  // longest side is targetSize. Rotating/positioning the wrapper is pivot-safe.
+  obj.position.set(0, 0, 0); obj.rotation.set(0, 0, 0); obj.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(obj);
+  const size = new THREE.Vector3(); box.getSize(size);
+  const maxDim = Math.max(size.x, size.y, size.z) || 1;
+  obj.scale.multiplyScalar(targetSize / maxDim);
+  obj.updateMatrixWorld(true);
+  const box2 = new THREE.Box3().setFromObject(obj);
+  const c = new THREE.Vector3(); box2.getCenter(c);
+  obj.position.sub(c);
+  const wrapper = new THREE.Group();
+  wrapper.add(obj);
+  return wrapper;
+}
+// The Meshy hero model faces +Z in its file; our world flies toward -Z, so the model
+// must be turned around or Kiki flies backwards (verified visually 30 Nov 2026:
+// chase cam showed the face, front cam showed the backpack).
+const HERO_YAW_FIX = Math.PI;
+async function tryLoadGLB(url, targetSize) {
+  if (!(await glbExists(url))) return null;
+  try {
+    const gltf = await gltfLoader.loadAsync(url);
+    gltf.scene.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    return fitToSize(gltf.scene, targetSize);
+  } catch (e) { console.warn('GLB failed, keeping procedural:', url, e.message); return null; }
+}
+async function loadMeshyAssets() {
+  // Hero — swap procedural Kiki body for the Meshy model, keep the parent group (banking/flap).
+  const hero = await tryLoadGLB('./assets/hero.glb', 2.2);
+  if (hero) {
+    kiki.children.slice().forEach((c) => { c.visible = false; });
+    hero.rotation.y = HERO_YAW_FIX;
+    kiki.add(hero);
+    kiki.userData.glbHero = true;
+    console.log('[assets] hero.glb loaded (Meshy)');
+  }
+  // Parcels — one clone per parcel spot. Keep the glow sprite so Meshy parcels
+  // still read as "glowing" at distance (the GLB box alone is small and matte).
+  const parcelGLB = await tryLoadGLB('./assets/parcel.glb', 2.4);
+  if (parcelGLB) {
+    for (const p of parcels) {
+      p.children.slice().forEach((c) => { if (!c.isSprite) c.visible = false; });
+      const clone = parcelGLB.clone(); p.add(clone);
+    }
+    console.log('[assets] parcel.glb loaded (Meshy)');
+  }
+  // Lighthouse — swap tower group contents, keep beacon + lamp logic on the parent.
+  const lh = await tryLoadGLB('./assets/lighthouse.glb', 13);
+  if (lh) {
+    lighthouse.children.slice().forEach((c) => { if (c !== lighthouseBeacon) c.visible = false; });
+    lh.position.set(0, 6.5, 0); lighthouse.add(lh);
+    console.log('[assets] lighthouse.glb loaded (Meshy)');
+  }
+  // Storms — one clone per storm.
+  const stormGLB = await tryLoadGLB('./assets/storm.glb', 6);
+  if (stormGLB) {
+    for (const st of storms) {
+      st.children.slice().forEach((c) => { if (c !== st.userData.bolt) c.visible = false; });
+      const clone = stormGLB.clone(); st.add(clone);
+    }
+    console.log('[assets] storm.glb loaded (Meshy)');
+  }
+}
+loadMeshyAssets();
+
+// ---------- Particles (gold sparks / storm puffs) ----------
+const P_MAX = 240;
+const pGeo = new THREE.BufferGeometry();
+const pPos = new Float32Array(P_MAX * 3);
+const pCol = new Float32Array(P_MAX * 3);
+pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+pGeo.setAttribute('color', new THREE.BufferAttribute(pCol, 3));
+const pMat = new THREE.PointsMaterial({ size: 0.45, vertexColors: true, transparent: true, opacity: 0.95, depthWrite: false });
+const points = new THREE.Points(pGeo, pMat);
+points.frustumCulled = false;
+scene.add(points);
+const parts = [];
+for (let i = 0; i < P_MAX; i++) { parts.push({ life: 0, vx: 0, vy: 0, vz: 0 }); pPos[i * 3 + 1] = -999; }
+let pCursor = 0;
+function spawnBurst(pos, colorHex, n, speed) {
+  const c = new THREE.Color(colorHex);
+  for (let k = 0; k < n; k++) {
+    const i = pCursor; pCursor = (pCursor + 1) % P_MAX;
+    const p = parts[i]; p.life = 0.6 + Math.random() * 0.5;
+    pPos[i * 3] = pos.x; pPos[i * 3 + 1] = pos.y; pPos[i * 3 + 2] = pos.z;
+    const a = Math.random() * Math.PI * 2, b = Math.random() * Math.PI - Math.PI / 2;
+    p.vx = Math.cos(a) * Math.cos(b) * speed * (0.5 + Math.random());
+    p.vy = Math.sin(b) * speed * (0.5 + Math.random()) + speed * 0.3;
+    p.vz = Math.sin(a) * Math.cos(b) * speed * (0.5 + Math.random());
+    pCol[i * 3] = c.r; pCol[i * 3 + 1] = c.g; pCol[i * 3 + 2] = c.b;
+  }
+  pGeo.attributes.position.needsUpdate = true; pGeo.attributes.color.needsUpdate = true;
+}
+function updateParticles(dt) {
+  for (let i = 0; i < P_MAX; i++) {
+    const p = parts[i]; if (p.life <= 0) continue;
+    p.life -= dt;
+    pPos[i * 3] += p.vx * dt; pPos[i * 3 + 1] += p.vy * dt; pPos[i * 3 + 2] += p.vz * dt;
+    p.vy -= 6 * dt;
+    if (p.life <= 0) pPos[i * 3 + 1] = -999;
+  }
+  pGeo.attributes.position.needsUpdate = true;
+}
+
+// ---------- Audio (WebAudio, synthesized — no external files) ----------
+let AC = null, engineOsc = null, engineGain = null;
+function ensureAudio() {
+  if (AC) { if (AC.state === 'suspended') AC.resume(); return; }
+  try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch { AC = null; }
+}
+function tone(freq, dur, { type = 'sine', gain = 0.15, slideTo = null, delay = 0 } = {}) {
+  if (!AC || S.muted) return;
+  const t0 = AC.currentTime + delay;
+  const o = AC.createOscillator(), g = AC.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, t0);
+  if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
+  g.gain.setValueAtTime(gain, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+  o.connect(g).connect(AC.destination); o.start(t0); o.stop(t0 + dur + 0.02);
+}
+function noiseBurst(dur = 0.25, gain = 0.25) {
+  if (!AC || S.muted) return;
+  const len = Math.floor(AC.sampleRate * dur);
+  const buf = AC.createBuffer(1, len, AC.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+  const src = AC.createBufferSource(); src.buffer = buf;
+  const g = AC.createGain(); g.gain.value = gain;
+  const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900;
+  src.connect(f).connect(g).connect(AC.destination); src.start();
+}
+const sfx = {
+  click() { tone(620, 0.07, { type: 'triangle', gain: 0.12 }); },
+  pickup() { tone(880, 0.1, { type: 'sine', gain: 0.18 }); tone(1318, 0.16, { type: 'sine', gain: 0.16, delay: 0.07 }); },
+  hurt() { noiseBurst(0.3, 0.3); tone(140, 0.3, { type: 'sawtooth', gain: 0.2, slideTo: 60 }); },
+  deliver() { [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.22, { type: 'triangle', gain: 0.16, delay: i * 0.1 })); },
+  win() { [523, 659, 784, 1046, 1318, 1568].forEach((f, i) => tone(f, 0.3, { type: 'triangle', gain: 0.16, delay: i * 0.11 })); },
+  lose() { [392, 330, 262, 196].forEach((f, i) => tone(f, 0.3, { type: 'sawtooth', gain: 0.12, delay: i * 0.14 })); },
+};
+function engineStart() {
+  if (!AC || engineOsc) return;
+  engineOsc = AC.createOscillator(); engineOsc.type = 'sawtooth'; engineOsc.frequency.value = 55;
+  const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 320;
+  engineGain = AC.createGain(); engineGain.gain.value = S.muted ? 0 : 0.035;
+  engineOsc.connect(f).connect(engineGain).connect(AC.destination); engineOsc.start();
+}
+function engineStop() { if (engineOsc) { try { engineOsc.stop(); } catch {} engineOsc = null; engineGain = null; } }
+
+// ---------- Input (keyboard + touch) ----------
+const keys = {};
+const touch = { active: false, dx: 0, dy: 0, boost: false };
+window.addEventListener('keydown', (e) => {
+  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) e.preventDefault();
+  ensureAudio();
+  keys[e.key.toLowerCase()] = true;
+  if (e.key === 'Escape' || e.key.toLowerCase() === 'p') togglePause();
+  if (e.key.toLowerCase() === 'm') toggleMute();
+  if (e.key === 'Enter' && (S.mode === 'menu' || S.mode === 'won' || S.mode === 'lost')) startGame();
+});
+window.addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
+
+// Touch: left stick steers, BOOST button on the right
+const stickZone = document.getElementById('stick-zone');
+const stickBase = document.getElementById('stick-base');
+const stickKnob = document.getElementById('stick-knob');
+let stickId = null, stickCX = 0, stickCY = 0;
+function stickPos(t) {
+  const r = stickZone.getBoundingClientRect();
+  return { x: t.clientX - r.left, y: t.clientY - r.top };
+}
+stickZone.addEventListener('pointerdown', (e) => {
+  ensureAudio(); stickId = e.pointerId;
+  const p = stickPos(e); stickCX = p.x; stickCY = p.y;
+  stickBase.style.display = stickKnob.style.display = 'block';
+  stickBase.style.left = (p.x - 55) + 'px'; stickBase.style.top = (p.y - 55) + 'px';
+  stickKnob.style.left = (p.x - 26) + 'px'; stickKnob.style.top = (p.y - 26) + 'px';
+  stickZone.setPointerCapture(e.pointerId);
+  touch.active = true;
+});
+stickZone.addEventListener('pointermove', (e) => {
+  if (e.pointerId !== stickId) return;
+  const p = stickPos(e);
+  let dx = (p.x - stickCX) / 45, dy = (p.y - stickCY) / 45;
+  const len = Math.hypot(dx, dy); if (len > 1) { dx /= len; dy /= len; }
+  touch.dx = dx; touch.dy = dy;
+  stickKnob.style.left = (stickCX + dx * 45 - 26) + 'px';
+  stickKnob.style.top = (stickCY + dy * 45 - 26) + 'px';
+});
+function stickEnd(e) {
+  if (e.pointerId !== stickId) return;
+  stickId = null; touch.active = false; touch.dx = touch.dy = 0;
+  stickBase.style.display = stickKnob.style.display = 'none';
+}
+stickZone.addEventListener('pointerup', stickEnd);
+stickZone.addEventListener('pointercancel', stickEnd);
+const btnBoost = document.getElementById('btn-boost');
+btnBoost.addEventListener('pointerdown', (e) => { e.preventDefault(); ensureAudio(); touch.boost = true; });
+btnBoost.addEventListener('pointerup', () => { touch.boost = false; });
+btnBoost.addEventListener('pointerleave', () => { touch.boost = false; });
+if ('ontouchstart' in window || navigator.maxTouchPoints > 0) {
+  document.getElementById('touch').classList.add('on');
+}
+
+// ---------- HUD helpers ----------
+const $ = (id) => document.getElementById(id);
+const hud = $('hud'), hudScore = $('hud-score'), hudTimer = $('hud-timer'), hudHull = $('hud-hull'),
+  hudObj = $('hud-objective'), toastEl = $('toast'), objArrow = $('obj-arrow'),
+  vignette = $('vignette'), boostFill = $('boost-fill');
+let toastTimer = null;
+function toast(msg, ms = 1600) {
+  toastEl.textContent = msg; toastEl.style.opacity = 1;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { toastEl.style.opacity = 0; }, ms);
+}
+function popAt(worldPos, text) {
+  const v = worldPos.clone().project(camera);
+  if (v.z > 1) return;
+  const el = document.createElement('div');
+  el.className = 'pop'; el.textContent = text;
+  el.style.left = ((v.x * 0.5 + 0.5) * window.innerWidth) + 'px';
+  el.style.top = ((-v.y * 0.5 + 0.5) * window.innerHeight) + 'px';
+  document.getElementById('app').appendChild(el);
+  setTimeout(() => el.remove(), 1050);
+}
+function fmtTime(s) { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+function updateHUD() {
+  hudScore.innerHTML = `SCORE ${S.score}<small>📦 Parcels ${S.parcels} / ${PARCEL_TOTAL}</small>`;
+  hudTimer.textContent = fmtTime(S.timeLeft);
+  hudTimer.classList.toggle('low', S.timeLeft <= 15 && S.mode === 'playing');
+  hudHull.textContent = '❤'.repeat(S.hull) + '🖤'.repeat(MAX_HULL - S.hull);
+  hudObj.textContent = S.parcels < PARCEL_TOTAL
+    ? `Collect the glowing parcels! (${S.parcels}/${PARCEL_TOTAL})`
+    : 'All parcels collected — deliver to the LIGHTHOUSE! 🚨';
+  boostFill.style.width = Math.round(S.boost * 100) + '%';
+}
+// Objective arrow: project target to screen, clamp to edge, rotate toward it
+const _v = new THREE.Vector3();
+function updateArrow() {
+  const target = S.parcels < PARCEL_TOTAL
+    ? parcels.find((p) => !p.userData.taken)?.position
+    : LIGHTHOUSE_POS;
+  if (!target || S.mode !== 'playing') { objArrow.style.display = 'none'; return; }
+  _v.copy(target).project(camera);
+  const behind = _v.z > 1;
+  let nx = _v.x, ny = _v.y;
+  if (behind) { nx = -nx; ny = -ny; }
+  const sx = (nx * 0.5 + 0.5) * window.innerWidth;
+  const sy = (-ny * 0.5 + 0.5) * window.innerHeight;
+  const onScreen = !behind && sx > 60 && sx < window.innerWidth - 60 && sy > 60 && sy < window.innerHeight - 60;
+  if (onScreen) { objArrow.style.display = 'none'; return; }
+  const cx = window.innerWidth / 2, cy = window.innerHeight / 2;
+  const dx = sx - cx, dy = sy - cy;
+  const ang = Math.atan2(dy, dx);
+  const rx = Math.max(50, Math.min(window.innerWidth - 50, cx + Math.cos(ang) * (Math.min(window.innerWidth, window.innerHeight) * 0.36)));
+  const ry = Math.max(70, Math.min(window.innerHeight - 70, cy + Math.sin(ang) * (Math.min(window.innerWidth, window.innerHeight) * 0.36)));
+  objArrow.style.display = 'flex';
+  objArrow.style.left = rx + 'px'; objArrow.style.top = ry + 'px';
+  objArrow.style.transform = `rotate(${ang}rad)`;
+}
+
+// ---------- Screens / state machine ----------
+const screens = { menu: $('screen-menu'), pause: $('screen-pause'), win: $('screen-win'), lose: $('screen-lose') };
+function showScreen(name) {
+  for (const k in screens) screens[k].classList.toggle('hidden', k !== name);
+  hud.classList.toggle('on', name === null || S.mode === 'playing' || S.mode === 'paused');
+  $('btn-pause').classList.toggle('on', S.mode === 'playing' || S.mode === 'paused');
+  $('btn-mute').classList.toggle('on', true);
+  if (name === 'menu') $('btn-start').focus();
+  if (name === 'win') $('btn-again-win').focus();
+  if (name === 'lose') $('btn-again-lose').focus();
+  if (name === 'pause') $('btn-resume').focus();
+}
+function setBest() {
+  if (S.score > S.best) { S.best = S.score; localStorage.setItem('kikiCourierBest', String(S.best)); }
+  $('menu-best').innerHTML = S.best > 0 ? `Best score: <b>${S.best}</b>` : 'No flights yet — be the first courier!';
+}
+function startGame() {
+  ensureAudio(); sfx.click();
+  S.mode = 'playing'; S.score = 0; S.parcels = 0; S.hull = MAX_HULL;
+  S.timeLeft = TIME_LIMIT; S.elapsed = 0; S.delivered = false;
+  S.yaw = 0; S.pitch = 0; S.boost = 1; S.invulnUntil = 0; S.trauma = 0;
+  kiki.position.set(0, 8, 55);
+  kiki.rotation.set(0, 0, 0);
+  for (const p of parcels) { p.userData.taken = false; p.visible = true; }
+  showScreen(null); updateHUD();
+  engineStart();
+  toast('Collect 8 parcels, then reach the lighthouse!');
+}
+function endGame(won, reason) {
+  S.mode = won ? 'won' : 'lost';
+  setBest(); engineStop();
+  if (won) { sfx.win(); $('win-score').textContent = S.score; $('win-time').textContent = Math.ceil(S.timeLeft) + 's'; $('win-best').textContent = S.best; showScreen('win'); }
+  else {
+    sfx.lose();
+    $('lose-title').textContent = reason === 'hull' ? '💥 KIKI CRASHED!' : '⏰ OUT OF TIME';
+    $('lose-text').textContent = reason === 'hull'
+      ? 'Too many storm hits — Kiki needs repairs.'
+      : 'The timer ran out before the delivery was done.';
+    $('lose-score').textContent = S.score; $('lose-parcels').textContent = `${S.parcels} / ${PARCEL_TOTAL}`; $('lose-best').textContent = S.best;
+    showScreen('lose');
+  }
+  updateHUD();
+}
+function togglePause() {
+  if (S.mode === 'playing') { S.mode = 'paused'; showScreen('pause'); }
+  else if (S.mode === 'paused') { S.mode = 'playing'; showScreen(null); }
+}
+function toggleMute() {
+  S.muted = !S.muted;
+  localStorage.setItem('kikiCourierMuted', S.muted ? '1' : '0');
+  $('btn-mute').textContent = S.muted ? '🔇' : '🔊';
+  if (engineGain) engineGain.gain.value = S.muted ? 0 : 0.035;
+}
+$('btn-start').addEventListener('click', startGame);
+$('btn-again-win').addEventListener('click', startGame);
+$('btn-again-lose').addEventListener('click', startGame);
+$('btn-resume').addEventListener('click', () => { sfx.click(); togglePause(); });
+$('btn-quit-pause').addEventListener('click', () => { sfx.click(); S.mode = 'menu'; engineStop(); setBest(); showScreen('menu'); });
+$('btn-menu-win').addEventListener('click', () => { sfx.click(); S.mode = 'menu'; setBest(); showScreen('menu'); });
+$('btn-menu-lose').addEventListener('click', () => { sfx.click(); S.mode = 'menu'; setBest(); showScreen('menu'); });
+$('btn-pause').addEventListener('click', togglePause);
+$('btn-mute').addEventListener('click', toggleMute);
+if (S.muted) $('btn-mute').textContent = '🔇';
+
+// ---------- Game loop ----------
+const timer = new THREE.Timer();
+timer.connect(document);
+const camTarget = new THREE.Vector3();
+const camPos = new THREE.Vector3(0, 12, 72);
+let shakeT = 0;
+const _fwd = new THREE.Vector3();
+const _q = new THREE.Quaternion();
+const _e = new THREE.Euler();
+
+function forwardVec() {
+  _e.set(S.pitch, S.yaw, 0, 'YXZ');
+  _q.setFromEuler(_e);
+  return _fwd.set(0, 0, -1).applyQuaternion(_q);
+}
+
+function damageStorm(storm) {
+  const now = performance.now() / 1000;
+  if (now < S.invulnUntil || S.mode !== 'playing') return;
+  S.hull -= 1; S.invulnUntil = now + 1.6;
+  S.trauma = Math.min(1, S.trauma + 0.65);
+  S.hitStopUntil = now + 0.09; // hit-stop (game-feel): brief freeze
+  // knockback away from the storm
+  const away = kiki.position.clone().sub(storm.position).normalize();
+  kiki.position.addScaledVector(away, 3);
+  spawnBurst(kiki.position, 0xef476f, 26, 9);
+  sfx.hurt();
+  vignette.classList.add('on');
+  setTimeout(() => vignette.classList.remove('on'), 350);
+  toast(S.hull > 0 ? `⚡ Storm hit! Hull ${S.hull}/${MAX_HULL}` : '⚡ Storm hit!', 1200);
+  updateHUD();
+  if (S.hull <= 0) endGame(false, 'hull');
+}
+
+function update(dt, now) {
+  // --- ambient animation (always runs, even on menu) ---
+  const t = now;
+  for (const p of parcels) {
+    if (p.userData.taken) continue;
+    p.position.y = p.userData.baseY + Math.sin(t * 1.6 + p.userData.phase) * 0.7;
+    p.rotation.y += dt * 0.9;
+  }
+  for (const st of storms) {
+    st.position.x += st.userData.vx * dt; st.position.z += st.userData.vz * dt;
+    st.rotation.y += dt * 0.25; // slow spin so the Meshy storm face sweeps around
+    if (Math.abs(st.position.x) > ARENA_R) st.userData.vx *= -1;
+    if (Math.abs(st.position.z) > ARENA_R) st.userData.vz *= -1;
+    st.userData.nextFlash -= dt;
+    if (st.userData.nextFlash <= 0) {
+      st.userData.flash = 0.18; st.userData.nextFlash = 2 + Math.random() * 5;
+      st.userData.bolt.material.opacity = 0.9;
+    }
+    if (st.userData.flash > 0) {
+      st.userData.flash -= dt;
+      st.userData.bolt.material.opacity = Math.max(0, st.userData.flash / 0.18) * 0.9;
+    } else st.userData.bolt.material.opacity = 0;
+  }
+  for (const pf of puffs) {
+    pf.position.x += pf.userData.drift * dt;
+    if (pf.position.x > 150) pf.position.x = -150;
+    if (pf.position.x < -150) pf.position.x = 150;
+  }
+  lighthouseBeacon.rotation.y += dt * 1.4;
+  lighthouse.userData.lamp.material.emissiveIntensity = 2.2 + Math.sin(t * 3) * 0.6;
+  updateParticles(dt);
+
+  // --- Kiki idle bob on menu ---
+  if (S.mode === 'menu') {
+    kiki.position.y = 8 + Math.sin(t * 1.2) * 0.6;
+    kiki.rotation.y = Math.sin(t * 0.4) * 0.5;
+    const flap = Math.sin(t * 9) * 0.55;
+    wingL.rotation.z = 0.25 + flap; wingR.rotation.z = -0.25 - flap;
+    return;
+  }
+  if (S.mode !== 'playing') return;
+
+  // --- hit-stop: freeze simulation briefly ---
+  let sdt = dt;
+  if (now < S.hitStopUntil) sdt = dt * 0.06;
+
+  // --- steering ---
+  const left = keys['arrowleft'] || keys['a'];
+  const right = keys['arrowright'] || keys['d'];
+  const up = keys['arrowup'] || keys['w'];
+  const down = keys['arrowdown'] || keys['s'];
+  const steerX = (left ? -1 : 0) + (right ? 1 : 0) + (touch.active ? touch.dx : 0);
+  const steerY = (up ? 1 : 0) + (down ? -1 : 0) + (touch.active ? -touch.dy : 0);
+  S.yaw -= steerX * TURN_RATE * sdt;
+  S.pitch = THREE.MathUtils.clamp(S.pitch + steerY * PITCH_RATE * sdt, -0.85, 0.85);
+
+  // --- boost (drains, recharges) ---
+  const wantBoost = keys['shift'] || keys[' '] || touch.boost;
+  S.boosting = wantBoost && S.boost > 0.05;
+  if (S.boosting) S.boost = Math.max(0, S.boost - sdt * 0.45);
+  else S.boost = Math.min(1, S.boost + sdt * 0.22);
+  const targetSpeed = S.boosting ? BOOST_SPEED : BASE_SPEED;
+  S.speed += (targetSpeed - S.speed) * Math.min(1, sdt * 3);
+
+  // --- move ---
+  const fwd = forwardVec();
+  kiki.position.addScaledVector(fwd, S.speed * sdt);
+  // arena bounds (soft)
+  const rr = Math.hypot(kiki.position.x, kiki.position.z);
+  if (rr > ARENA_R) {
+    kiki.position.x *= ARENA_R / rr; kiki.position.z *= ARENA_R / rr;
+    S.yaw += Math.PI; // bounce-turn around
+    toast('↩ Edge of the sky — turning back!');
+  }
+  kiki.position.y = THREE.MathUtils.clamp(kiki.position.y, Y_MIN, Y_MAX);
+  // island tops: land softly, don't clip through
+  for (const isl of islands) {
+    const d = Math.hypot(kiki.position.x - isl.x, kiki.position.z - isl.z);
+    if (d < isl.r - 0.4 && kiki.position.y < isl.topY + 0.9 && kiki.position.y > isl.topY - 6) {
+      kiki.position.y = isl.topY + 0.9;
+      if (S.pitch < 0) S.pitch = 0;
+    }
+  }
+  // orientation: yaw + pitch + banking roll
+  kiki.rotation.set(0, 0, 0);
+  kiki.rotateY(S.yaw); kiki.rotateX(-S.pitch);
+  kiki.rotateZ(THREE.MathUtils.clamp(-steerX * 0.55, -0.6, 0.6));
+  // wing flap speeds up with speed
+  const flap = Math.sin(t * (10 + S.speed * 0.5)) * 0.6;
+  wingL.rotation.z = 0.25 + flap; wingR.rotation.z = -0.25 - flap;
+  kiki.userData.thruster.material.color.setHex(S.boosting ? 0xff9f1c : 0xffe66d);
+  kiki.userData.thruster.scale.setScalar(S.boosting ? 1.5 : 1);
+
+  // --- timer ---
+  S.timeLeft -= sdt; S.elapsed += sdt;
+  if (S.timeLeft <= 0) { S.timeLeft = 0; updateHUD(); endGame(false, 'time'); return; }
+
+  // --- parcel pickup ---
+  for (const p of parcels) {
+    if (p.userData.taken) continue;
+    if (kiki.position.distanceTo(p.position) < 3.4) {
+      p.userData.taken = true; p.visible = false;
+      S.parcels += 1; S.score += PARCEL_POINTS;
+      spawnBurst(p.position, 0xffd166, 22, 7);
+      sfx.pickup(); popAt(p.position, '+100');
+      if (S.parcels === PARCEL_TOTAL) {
+        toast('🎉 All parcels! Deliver to the LIGHTHOUSE! 🚨', 2600);
+        sfx.deliver();
+      } else {
+        toast(`📦 Parcel ${S.parcels}/${PARCEL_TOTAL} collected!`);
+      }
+    }
+  }
+
+  // --- lighthouse delivery (win) ---
+  if (S.parcels === PARCEL_TOTAL && kiki.position.distanceTo(LIGHTHOUSE_POS) < LIGHTHOUSE_R) {
+    const bonus = Math.ceil(S.timeLeft) * TIME_BONUS_PER_SEC;
+    S.score += DELIVERY_POINTS + bonus;
+    S.delivered = true;
+    spawnBurst(LIGHTHOUSE_POS, 0xffd166, 40, 10);
+    endGame(true);
+    return;
+  }
+
+  // --- storm collisions ---
+  for (const st of storms) {
+    if (kiki.position.distanceTo(st.position) < 5.2) damageStorm(st);
+    if (S.mode !== 'playing') return;
+  }
+
+  updateHUD();
+  if (engineOsc && !S.muted) engineOsc.frequency.value = 52 + S.speed * 1.6;
+}
+
+// --- chase camera with trauma shake (game-feel: shake is visual-only, real-time decay) ---
+function updateCamera(dt, now) {
+  // Test-only override: window.__camOverride = { pos:[x,y,z], look:[x,y,z] }
+  if (window.__camOverride) {
+    camera.position.set(...window.__camOverride.pos);
+    camera.lookAt(new THREE.Vector3(...window.__camOverride.look));
+    return;
+  }
+  const fwd = forwardVec();
+  const ideal = camTarget.copy(kiki.position).addScaledVector(fwd, -11).add(new THREE.Vector3(0, 3.6, 0));
+  camPos.lerp(ideal, 1 - Math.pow(0.001, dt));
+  const look = kiki.position.clone().addScaledVector(fwd, 7);
+  // shake (decays in real time so it never freezes off-centre during hit-stop)
+  if (S.trauma > 0) {
+    S.trauma = Math.max(0, S.trauma - 1.3 * dt);
+    const sh = S.trauma * S.trauma;
+    shakeT += dt * 31;
+    camPos.x += 0.9 * sh * Math.sin(shakeT * 1.7);
+    camPos.y += 0.7 * sh * Math.sin(shakeT * 2.3);
+    camPos.z += 0.9 * sh * Math.sin(shakeT * 1.1);
+    if (S.trauma === 0) { /* rest pose restored by lerp */ }
+  }
+  camera.position.copy(camPos);
+  camera.lookAt(look);
+}
+
+renderer.setAnimationLoop(() => {
+  timer.update();
+  const dt = Math.min(Math.max(timer.getDelta(), 0), 0.1);
+  const now = performance.now() / 1000;
+  update(dt, now);
+  updateCamera(dt, now);
+  updateArrow();
+  renderer.render(scene, camera);
+  adaptiveQuality(now);
+  if (!window.__ready) { window.__ready = true; document.getElementById('loading').classList.add('hidden'); }
+});
+
+// ---------- Adaptive quality ----------
+// The Meshy hero is 153k faces: on a slow device the frame rate can crater. Step the
+// render quality down (pixel ratio, then shadows) instead of ever dropping the model.
+// Only steps down, never back up, so it can't oscillate.
+let qualityLevel = 0; // 0 full, 1 medium, 2 low
+let _qAccum = 0, _qFrames = 0, _qLast = performance.now(), _qWindowStart = performance.now();
+function adaptiveQuality(nowSec) {
+  const nowMs = nowSec * 1000;
+  _qAccum += Math.max(0, nowMs - _qLast) / 1000; _qLast = nowMs; _qFrames++;
+  if (nowMs - _qWindowStart < 3000 || _qFrames < 10) return;
+  const avgFps = _qFrames / (_qAccum || 1);
+  _qAccum = 0; _qFrames = 0; _qWindowStart = nowMs;
+  if (avgFps >= 15 || qualityLevel >= 2) return;
+  qualityLevel++;
+  if (qualityLevel === 1) {
+    renderer.setPixelRatio(1);
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    sun.shadow.mapSize.set(1024, 1024);
+    if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+    console.log('[quality] medium: pixelRatio 1, shadow 1024 (avg FPS ' + avgFps.toFixed(1) + ')');
+  } else {
+    renderer.shadowMap.enabled = false;
+    scene.traverse((o) => { if (o.material) [].concat(o.material).forEach((m) => { m.needsUpdate = true; }); });
+    console.log('[quality] low: shadows off (avg FPS ' + avgFps.toFixed(1) + ')');
+  }
+}
+
+// ---------- Resize ----------
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+// ---------- Debug / test API (used by the automated playtest only) ----------
+window.__game = {
+  get state() { return { ...S, mode: S.mode }; },
+  get parcels() { return parcels.map((p) => ({ taken: p.userData.taken, pos: p.position.toArray() })); },
+  get kikiPos() { return kiki.position.toArray(); },
+  get renderer() { return renderer; },
+  start: startGame,
+  collectAll() { for (const p of parcels) { if (!p.userData.taken) { p.userData.taken = true; p.visible = false; S.parcels++; S.score += PARCEL_POINTS; } } updateHUD(); },
+  teleport(x, y, z) { kiki.position.set(x, y, z); },
+  setYaw(yaw) { S.yaw = yaw; },
+  setPitch(pitch) { S.pitch = pitch; },
+  setTime(s) { S.timeLeft = s; },
+  setHull(n) { S.hull = n; updateHUD(); },
+  damage() { S.invulnUntil = 0; damageStorm(storms[0]); },
+};
+window.addEventListener('error', (e) => { window.__pageError = (window.__pageError || '') + e.message + '\n'; });
+
+// ---------- Boot ----------
+setBest();
+showScreen('menu');
+updateHUD();
+// ?shot=play → jump straight into gameplay (for the artifact/screenshot, never a menu shot)
+if (new URLSearchParams(location.search).has('shot')) {
+  setTimeout(() => { if (S.mode === 'menu') startGame(); }, 600);
+}
+Object.assign(window, { renderer, scene });
+</script>
+</body>
+</html>
